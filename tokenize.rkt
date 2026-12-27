@@ -19,9 +19,14 @@
   (port-count-lines! p)
   (let loop ([mode #f])
     (define start-srcloc (call-with-values (λ () (port-next-location p)) list))
-    (match-define-values (text type paren-type start-pos end-pos _ new-mode)
-      #;(module-lexer* p 0 mode)
-      (module-lexer p 0 mode))
+    ;; We use module-lexer* rather than module-lexer because, before the #lang line
+    ;; (or when there is no #lang line), module-lexer replaces the type of every token
+    ;; inside a leading sexp-comment with 'comment, which would turn the commented-out
+    ;; datum into one line-comment per token. module-lexer* keeps the real type in the
+    ;; attribs hash, so we recover it here.
+    (match-define-values (text raw-type paren-type start-pos end-pos _ new-mode)
+      (module-lexer* p 0 mode))
+    (define type (if (hash? raw-type) (hash-ref raw-type 'type 'unknown) raw-type))
     (cond
       [(eof-object? text) '()]
       [else
